@@ -17,18 +17,19 @@ from german_power_demand_forecasting.model import (  # noqa: E402
     FEATURE_NAMES,
     ForecastScenario,
     build_feature_vector,
-    feature_vector,
     load_weights,
     predict,
+    scenario_from_dict,
 )
 
 
 ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "baseline_metrics.json"
+SNAPSHOT_PATH = PROJECT_ROOT / "artifacts" / "app_snapshot.json"
 
 
 @st.cache_data(show_spinner=False)
-def load_dataset():
-    return load_records(default_dataset_path(PROJECT_ROOT))
+def load_snapshot():
+    return json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
 
 
 @st.cache_data(show_spinner=False)
@@ -40,15 +41,45 @@ def format_metric(value: float) -> str:
     return f"{value:,.2f}"
 
 
-def build_reference_options(records):
-    options = []
-    for index in range(max(672, len(records) - 14 * 24 * 4), len(records)):
-        vector = feature_vector(records, index)
-        record = records[index]
-        if vector is None or record.load is None:
-            continue
-        options.append(index)
-    return options
+def resolve_app_data():
+    if SNAPSHOT_PATH.exists():
+        snapshot = load_snapshot()
+        scenarios = snapshot["scenarios"]
+        return [
+            {
+                "scenario": scenario_from_dict(entry["scenario"]),
+                "actual_load": float(entry["actual_load"]),
+                "source": "repo_snapshot",
+            }
+            for entry in scenarios
+        ]
+
+    csv_path = default_dataset_path(PROJECT_ROOT)
+    if csv_path.exists():
+        records = load_records(csv_path)
+        rows = []
+        for index in range(max(672, len(records) - 14 * 24 * 4), len(records)):
+            record = records[index]
+            if record.load is None:
+                continue
+            rows.append(
+                {
+                    "scenario": ForecastScenario(
+                        timestamp=record.timestamp,
+                        lag_15m=float(record.load),
+                        lag_24h=float(record.load),
+                        lag_7d=float(record.load),
+                        solar_forecast=float(record.solar_forecast or 0.0),
+                        wind_offshore_forecast=float(record.wind_offshore_forecast or 0.0),
+                        wind_onshore_forecast=float(record.wind_onshore_forecast or 0.0),
+                    ),
+                    "actual_load": float(record.load),
+                    "source": "local_csv_fallback",
+                }
+            )
+        return rows
+
+    return []
 
 
 def main() -> None:
@@ -64,63 +95,59 @@ def main() -> None:
         st.error("Baseline artifact is missing. Run `python scripts/train_baseline.py` first.")
         st.stop()
 
-    records = load_dataset()
+    rows = resolve_app_data()
     metrics = load_metrics()
     weights = load_weights(ARTIFACT_PATH)
-    options = build_reference_options(records)
-    if not options:
-        st.error("No valid forecastable rows were found in the latest dataset window.")
+    if not rows:
+        st.error("No deployment-ready app data is available. Run `python scripts/build_app_snapshot.py` first.")
         st.stop()
 
-    latest_record = records[options[-1]]
+    latest_row = rows[-1]
     sidebar = st.sidebar
     sidebar.header("Scenario Controls")
-    selected_index = sidebar.selectbox(
+    selected_row = sidebar.selectbox(
         "Reference timestamp",
-        options=options,
-        index=len(options) - 1,
-        format_func=lambda idx: records[idx].timestamp.isoformat(),
+        options=rows,
+        index=len(rows) - 1,
+        format_func=lambda row: row["scenario"].timestamp.isoformat(),
     )
 
-    reference = records[selected_index]
-    base_vector = feature_vector(records, selected_index)
-    if base_vector is None or reference.load is None:
-        st.error("Selected row is not forecastable.")
-        st.stop()
+    reference_scenario = selected_row["scenario"]
+    actual_load = float(selected_row["actual_load"])
 
     lag_15m = sidebar.number_input(
         "Previous 15-minute load (MW)",
-        value=float(base_vector[1]),
+        value=float(reference_scenario.lag_15m),
         step=100.0,
     )
     lag_24h = sidebar.number_input(
         "Same slot previous day load (MW)",
-        value=float(base_vector[1] - base_vector[2]),
+        value=float(reference_scenario.lag_24h),
         step=100.0,
     )
     lag_7d = sidebar.number_input(
         "Same slot previous week load (MW)",
-        value=float(base_vector[1] - base_vector[3]),
+        value=float(reference_scenario.lag_7d),
         step=100.0,
     )
     solar = sidebar.number_input(
         "Solar forecast (MW)",
-        value=float(reference.solar_forecast or 0.0),
+        value=float(reference_scenario.solar_forecast),
         step=50.0,
     )
     wind_offshore = sidebar.number_input(
         "Offshore wind forecast (MW)",
-        value=float(reference.wind_offshore_forecast or 0.0),
+        value=float(reference_scenario.wind_offshore_forecast),
         step=50.0,
     )
     wind_onshore = sidebar.number_input(
         "Onshore wind forecast (MW)",
-        value=float(reference.wind_onshore_forecast or 0.0),
+        value=float(reference_scenario.wind_onshore_forecast),
         step=50.0,
     )
 
     scenario = ForecastScenario(
-        timestamp=reference.timestamp,
+        timestamp=reference_scenario.timestamp,
         lag_15m=lag_15m,
         lag_24h=lag_24h,
         lag_7d=lag_7d,
@@ -130,9 +157,8 @@ def main() -> None:
     )
     scenario_vector = build_feature_vector(scenario)
     predicted_load = predict(weights, scenario_vector)
-    actual_load = reference.load
     delta_vs_actual = predicted_load - actual_load
-    delta_vs_recent = predicted_load - latest_record.load if latest_record.load is not None else None
+    delta_vs_recent = predicted_load - float(latest_row["actual_load"])
 
     top_left, top_mid, top_right = st.columns(3)
     top_left.metric("Predicted Load", f"{predicted_load:,.0f} MW")
@@ -156,11 +182,12 @@ def main() -> None:
     st.subheader("Scenario Summary")
     st.write(
         {
-            "reference_timestamp": reference.timestamp.isoformat(),
+            "reference_timestamp": reference_scenario.timestamp.isoformat(),
             "training_window": metrics["training_window"],
             "test_window": metrics["test_window"],
             "holdout_days": metrics["holdout_days"],
             "train_history_days": metrics["train_history_days"],
+            "app_data_source": selected_row["source"],
         }
     )
 
@@ -195,10 +222,9 @@ def main() -> None:
     st.markdown(
         "- Local deployment target: `streamlit run app.py`\n"
         "- Shared artifact file: `artifacts/baseline_metrics.json`\n"
-        "- Shared dataset file stays outside the app tree to avoid duplicating the raw CSV"
+        "- Hosted deployment reads `artifacts/app_snapshot.json`, so it does not require the large Kaggle CSV at runtime"
     )
 
 
 if __name__ == "__main__":
     main()
-

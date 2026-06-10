@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -41,6 +41,24 @@ class ForecastScenario:
     solar_forecast: float
     wind_offshore_forecast: float
     wind_onshore_forecast: float
+
+
+def scenario_to_dict(scenario: ForecastScenario) -> dict[str, object]:
+    payload = asdict(scenario)
+    payload["timestamp"] = scenario.timestamp.isoformat()
+    return payload
+
+
+def scenario_from_dict(payload: dict[str, object]) -> ForecastScenario:
+    return ForecastScenario(
+        timestamp=datetime.fromisoformat(str(payload["timestamp"])),
+        lag_15m=float(payload["lag_15m"]),
+        lag_24h=float(payload["lag_24h"]),
+        lag_7d=float(payload["lag_7d"]),
+        solar_forecast=float(payload["solar_forecast"]),
+        wind_offshore_forecast=float(payload["wind_offshore_forecast"]),
+        wind_onshore_forecast=float(payload["wind_onshore_forecast"]),
+    )
 
 
 def easter_sunday(year: int) -> date:
@@ -162,4 +180,3 @@ def load_weights(artifact_path: Path) -> list[float]:
     payload = json.loads(artifact_path.read_text(encoding="utf-8"))
     weight_map = payload["weights"]
     return [float(weight_map[name]) for name in FEATURE_NAMES]
-

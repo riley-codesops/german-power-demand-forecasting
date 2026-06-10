@@ -30,6 +30,7 @@ The source CSV stays in the shared workspace download folder:
 ## Structure
 
 - `app.py`: Streamlit scenario dashboard for interactive load forecasting.
+- `scripts/build_app_snapshot.py`: packages recent forecastable scenarios into a repo-safe artifact for hosted app use.
 - `scripts/validate_dataset.py`: schema and time-series checks with a JSON summary.
 - `scripts/train_baseline.py`: trains a no-dependency ridge regression baseline and writes holdout metrics.
 - `src/german_power_demand_forecasting/dataset.py`: reusable CSV loading and summary logic.
@@ -44,6 +45,7 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe scripts/validate_dataset.py
 .venv\Scripts\python.exe scripts/train_baseline.py
+.venv\Scripts\python.exe scripts/build_app_snapshot.py
 .venv\Scripts\python.exe -m streamlit run app.py
 ```
 
@@ -62,6 +64,8 @@ The Streamlit dashboard lets you:
 - edit solar, offshore wind, and onshore wind forecasts
 - view the updated predicted load instantly
 - inspect the trained model weights and holdout metrics used by the app
+
+Hosted deployments use [`artifacts/app_snapshot.json`](C:/Users/USER/Documents/Energy%20Kaggle%20Agent/projects/german-power-demand-forecasting/artifacts/app_snapshot.json) so the app can run without the full Kaggle CSV or Kaggle credentials on the server.
 
 ## Current Modeling Approach
 
@@ -97,13 +101,15 @@ The revised model now beats the strongest naive benchmark by about `9.1%` on MAE
 
 ## Next Improvements
 
+- Add a lightweight hyperparameter sweep over ridge strength and training-history length to quantify whether the latest gains are stable.
+- Add richer calendar and weather context, then benchmark against tree-based models once the environment allows a fuller ML stack.
+- Introduce portfolio-quality targets that are realistic for noisy power-demand data instead of pursuing mathematically negligible error.
 - Investigate whether the repeated New Year truncation pattern is a Kaggle extraction issue or a behavior inherited from the underlying ENTSO-E source.
-- Add a lightweight hyperparameter sweep for ridge strength and training history length to quantify whether the latest gains are stable.
 - Train a stronger gradient-boosted or probabilistic model once a scientific Python stack is available.
 - Extend the project to probabilistic peak-load risk monitoring for grid operations or trading support.
 
 ## GitHub And Deployment Status
 
 - Local Streamlit deployment is working from the project virtual environment.
-- GitHub push is the next step once the project repository is initialized and connected to a remote.
-- Streamlit Community Cloud deployment will be straightforward after push because the repo now includes `app.py`, `requirements.txt`, and `.streamlit/config.toml`.
+- GitHub repository is live at [riley-codesops/german-power-demand-forecasting](https://github.com/riley-codesops/german-power-demand-forecasting).
+- Streamlit Community Cloud deployment is now structurally ready because the repo includes `app.py`, `requirements.txt`, `.streamlit/config.toml`, and the deployment-safe snapshot artifact.
