@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.streamlit/secrets.toml
+
+# Keep generated metrics, but avoid committing large local raw data mirrors.
+data/raw/
+

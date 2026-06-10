@@ -1,0 +1,70 @@
+{
+  "source_csv": "C:\\Users\\USER\\Documents\\Energy Kaggle Agent\\.downloads\\german_power_consumption\\power_consumption_germany.csv",
+  "total_rows": 387503,
+  "train_rows": 384815,
+  "test_rows": 2676,
+  "holdout_days": 28,
+  "train_history_days": 365,
+  "ridge_lambda": 1.0,
+  "training_samples_used": 33163,
+  "feature_names": [
+    "bias",
+    "lag_15m",
+    "delta_vs_24h",
+    "delta_vs_7d",
+    "solar_forecast",
+    "wind_offshore_forecast",
+    "wind_onshore_forecast",
+    "slot_sin",
+    "slot_cos",
+    "weekday_sin",
+    "weekday_cos",
+    "is_weekend",
+    "is_holiday",
+    "is_day_before_holiday",
+    "is_day_after_holiday"
+  ],
+  "weights": {
+    "bias": 1813.8192682206059,
+    "lag_15m": 0.9735088581212189,
+    "delta_vs_24h": -0.003289552559838723,
+    "delta_vs_7d": -0.018335526898418286,
+    "solar_forecast": -0.03158396983800319,
+    "wind_offshore_forecast": -0.0072867837724595215,
+    "wind_onshore_forecast": 0.001190940640897541,
+    "slot_sin": 171.82568745468103,
+    "slot_cos": -848.5005798581446,
+    "weekday_sin": 7.451690717563281,
+    "weekday_cos": 7.712039537107373,
+    "is_weekend": -292.01878435638014,
+    "is_holiday": -528.2260181542338,
+    "is_day_before_holiday": -142.79866259459985,
+    "is_day_after_holiday": -51.952125826484135
+  },
+  "metrics": {
+    "recent_history_ridge": {
+      "mae": 458.88143432781254,
+      "rmse": 719.406650830272,
+      "mape": 0.009470303772097297
+    },
+    "naive_previous_step": {
+      "mae": 504.8053393452914,
+      "rmse": 766.1955463578856,
+      "mape": 0.010433560012969613
+    },
+    "naive_previous_day": {
+      "mae": 4240.491782765321,
+      "rmse": 6105.647219163254,
+      "mape": 0.086803660258922
+    }
+  },
+  "training_window": {
+    "start": "2025-04-02T07:00:00+02:00",
+    "end": "2026-05-10T23:45:00+02:00"
+  },
+  "test_window": {
+    "start": "2026-05-11T00:00:00+02:00",
+    "end": "2026-06-07T23:45:00+02:00"
+  },
+  "segment_start_index": 131141
+}
